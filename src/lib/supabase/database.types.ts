@@ -11,6 +11,7 @@ export type Database = {
     Tables: {
       book_author: {
         Row: {
+          bind_user: string | null
           created_at: string
           description: string | null
           id: number
@@ -20,6 +21,7 @@ export type Database = {
           uuid: string | null
         }
         Insert: {
+          bind_user?: string | null
           created_at?: string
           description?: string | null
           id?: number
@@ -29,6 +31,7 @@ export type Database = {
           uuid?: string | null
         }
         Update: {
+          bind_user?: string | null
           created_at?: string
           description?: string | null
           id?: number
@@ -38,6 +41,48 @@ export type Database = {
           uuid?: string | null
         }
         Relationships: []
+      }
+      read_history: {
+        Row: {
+          book_uid: string | null
+          chapter_uid: string | null
+          created_at: string
+          id: number
+          lines: number | null
+          user_id: string | null
+        }
+        Insert: {
+          book_uid?: string | null
+          chapter_uid?: string | null
+          created_at?: string
+          id?: number
+          lines?: number | null
+          user_id?: string | null
+        }
+        Update: {
+          book_uid?: string | null
+          chapter_uid?: string | null
+          created_at?: string
+          id?: number
+          lines?: number | null
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'read_history_book_uid_fkey'
+            columns: ['book_uid']
+            isOneToOne: false
+            referencedRelation: 'books'
+            referencedColumns: ['book_uid']
+          },
+          {
+            foreignKeyName: 'read_history_chapter_uid_fkey'
+            columns: ['chapter_uid']
+            isOneToOne: false
+            referencedRelation: 'book_chapters'
+            referencedColumns: ['uuid']
+          },
+        ]
       }
       book_chapters: {
         Row: {

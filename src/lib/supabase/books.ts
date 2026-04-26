@@ -1,6 +1,7 @@
 import type { Tables } from './database.types'
 import { supabase } from './client'
 import { getBookImageUrl } from './bucket'
+import { getLatestReadHistoryByBooks, getLatestReadHistoryForBook } from './read-history'
 
 export const PAGE_SIZE = 20
 
@@ -16,6 +17,10 @@ const coverPalettes = [
 type BookRow = Tables<'books'>
 type ChapterRow = Tables<'book_chapters'>
 type AuthorRow = Tables<'book_author'>
+type ChapterSummaryRow = Pick<
+  ChapterRow,
+  'id' | 'uuid' | 'book_uid' | 'chapter_no' | 'title' | 'created_at'
+>
 
 export type BookListItem = {
   id: number
@@ -27,6 +32,8 @@ export type BookListItem = {
   authorName: string
   chapterCount: number
   firstChapterUuid: string | null
+  latestReadChapterUuid: string | null
+  latestReadAt: string | null
   updatedAt: string
 }
 
@@ -67,7 +74,9 @@ function buildCoverPalette(seed: string) {
   return coverPalettes[Math.abs(hash) % coverPalettes.length]
 }
 
-function sortChapters(chapters: ChapterRow[]) {
+function sortChapters<T extends Pick<ChapterRow, 'id' | 'chapter_no'>>(
+  chapters: T[]
+) {
   return [...chapters].sort((left, right) => {
     const leftNo = Number(left.chapter_no ?? '')
     const rightNo = Number(right.chapter_no ?? '')
@@ -128,6 +137,31 @@ async function fetchAuthors(authorIds: string[]) {
   )
 }
 
+async function fetchChapterSummariesForBooks(bookUids: string[]) {
+  if (bookUids.length === 0) {
+    return new Map<string, ChapterSummaryRow[]>()
+  }
+
+  const { data, error } = await supabase
+    .from('book_chapters')
+    .select('id, uuid, book_uid, chapter_no, title, created_at')
+    .in('book_uid', bookUids)
+
+  if (error) {
+    throw error
+  }
+
+  const grouped = new Map<string, ChapterSummaryRow[]>()
+
+  for (const chapter of data ?? []) {
+    const existing = grouped.get(chapter.book_uid) ?? []
+    existing.push(chapter)
+    grouped.set(chapter.book_uid, existing)
+  }
+
+  return grouped
+}
+
 async function fetchChaptersForBooks(bookUids: string[]) {
   if (bookUids.length === 0) {
     return new Map<string, ChapterRow[]>()
@@ -153,13 +187,18 @@ async function fetchChaptersForBooks(bookUids: string[]) {
   return grouped
 }
 
-function mapBookListItem(
+function mapBookListItem<T extends ChapterSummaryRow>(
   book: BookRow,
   authors: Map<string, AuthorRow>,
-  chaptersByBook: Map<string, ChapterRow[]>
+  chaptersByBook: Map<string, T[]>,
+  latestReadByBook: Map<
+    string,
+    { chapterUid: string; createdAt: string; lines: number | null }
+  > = new Map()
 ) {
   const chapters = sortChapters(chaptersByBook.get(book.book_uid) ?? [])
-  const firstChapter = chapters.map(mapReaderChapter).find(Boolean) ?? null
+  const firstChapterUuid = chapters.find((chapter) => !!chapter.uuid)?.uuid ?? null
+  const latestRead = latestReadByBook.get(book.book_uid)
 
   return {
     id: book.id,
@@ -170,12 +209,17 @@ function mapBookListItem(
     coverPalette: buildCoverPalette(book.book_uid),
     authorName: mapAuthorName(book, authors),
     chapterCount: chapters.length,
-    firstChapterUuid: firstChapter?.uuid ?? null,
+    firstChapterUuid,
+    latestReadChapterUuid: latestRead?.chapterUid ?? null,
+    latestReadAt: latestRead?.createdAt ?? null,
     updatedAt: book.update_at ?? book.created_at,
   }
 }
 
-export async function getPaginatedBooks(page: number): Promise<PaginatedBooks> {
+export async function getPaginatedBooks(
+  page: number,
+  userId?: string
+): Promise<PaginatedBooks> {
   const from = (page - 1) * PAGE_SIZE
   const to = from + PAGE_SIZE - 1
 
@@ -195,20 +239,24 @@ export async function getPaginatedBooks(page: number): Promise<PaginatedBooks> {
   ] as string[]
   const bookUids = books.map((book) => book.book_uid)
 
-  const [authors, chaptersByBook] = await Promise.all([
+  const [authors, chaptersByBook, latestReadByBook] = await Promise.all([
     fetchAuthors(authorIds),
-    fetchChaptersForBooks(bookUids),
+    fetchChapterSummariesForBooks(bookUids),
+    userId ? getLatestReadHistoryByBooks(userId, bookUids) : Promise.resolve(new Map()),
   ])
 
   return {
-    books: books.map((book) => mapBookListItem(book, authors, chaptersByBook)),
+    books: books.map((book) =>
+      mapBookListItem(book, authors, chaptersByBook, latestReadByBook)
+    ),
     totalBooks: count ?? 0,
     totalPages: Math.max(1, Math.ceil((count ?? 0) / PAGE_SIZE)),
   }
 }
 
 export async function getBookDetail(
-  bookUid: string
+  bookUid: string,
+  userId?: string
 ): Promise<BookDetail | null> {
   const { data: book, error } = await supabase
     .from('books')
@@ -224,9 +272,12 @@ export async function getBookDetail(
     return null
   }
 
-  const [authors, chaptersByBook] = await Promise.all([
+  const [authors, chaptersByBook, latestRead] = await Promise.all([
     fetchAuthors(book.author ? [book.author] : []),
     fetchChaptersForBooks([book.book_uid]),
+    userId
+      ? getLatestReadHistoryForBook(userId, book.book_uid)
+      : Promise.resolve(null),
   ])
 
   const chapters = sortChapters(chaptersByBook.get(book.book_uid) ?? [])
@@ -234,7 +285,23 @@ export async function getBookDetail(
     .filter((chapter): chapter is ReaderChapter => chapter !== null)
 
   return {
-    ...mapBookListItem(book, authors, chaptersByBook),
+    ...mapBookListItem(
+      book,
+      authors,
+      chaptersByBook,
+      latestRead
+        ? new Map([
+            [
+              book.book_uid,
+              {
+                chapterUid: latestRead.chapterUid,
+                createdAt: latestRead.createdAt,
+                lines: latestRead.lines,
+              },
+            ],
+          ])
+        : new Map()
+    ),
     chapters,
   }
 }

@@ -1,8 +1,10 @@
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
+import { useAuth } from './auth-context'
 import { HomeIcon, LibraryIcon, UserIcon } from './icons'
 
 export function AppLayout() {
   const location = useLocation()
+  const { user } = useAuth()
   const showBottomNav = location.pathname === '/'
   const isLibraryActive = location.hash === '#updates'
 
@@ -37,13 +39,13 @@ export function AppLayout() {
               <span className="text-xs">书架</span>
             </NavLink>
 
-            <button
-              type="button"
+            <NavLink
+              to="/login"
               className="flex flex-col items-center gap-1 px-4 py-2 text-gray-500 dark:text-gray-400"
             >
               <UserIcon className="h-5 w-5" />
-              <span className="text-xs">我的</span>
-            </button>
+              <span className="text-xs">{user ? '账号' : '我的'}</span>
+            </NavLink>
           </div>
         </nav>
       ) : null}

@@ -34,17 +34,11 @@ function resolvePreferredTheme(): Theme {
 }
 
 export function AppThemeProvider({ children }: PropsWithChildren) {
-  const [theme, setTheme] = useState<Theme>('light')
-  const [mounted, setMounted] = useState(false)
+  const [theme, setTheme] = useState<Theme>(() => resolvePreferredTheme())
+  const mounted = typeof window !== 'undefined'
 
   useEffect(() => {
-    const preferredTheme = resolvePreferredTheme()
-    setTheme(preferredTheme)
-    setMounted(true)
-  }, [])
-
-  useEffect(() => {
-    if (!mounted) {
+    if (typeof window === 'undefined') {
       return
     }
 
@@ -68,7 +62,7 @@ export function AppThemeProvider({ children }: PropsWithChildren) {
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>
 }
 
-export function useAppTheme() {
+function useAppTheme() {
   const context = useContext(ThemeContext)
 
   if (!context) {

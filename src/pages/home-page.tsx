@@ -6,14 +6,15 @@ import {
   type BookListItem,
 } from '../lib/supabase/books'
 import {
-  BookOpenIcon,
   ClockIcon,
   SearchIcon,
   StarIcon,
   TrendingUpIcon,
   UserIcon,
 } from '../shared/icons'
+import { SiteLogoMark } from '../shared/site-logo'
 import { ThemeToggle } from '../shared/theme'
+import { useAuth } from '../shared/auth-context'
 import {
   getBookCategory,
   getBookRating,
@@ -22,6 +23,7 @@ import {
 } from '../shared/book-display'
 
 export function HomePage() {
+  const { user } = useAuth()
   const [searchParams, setSearchParams] = useSearchParams()
   const currentPage = Math.max(Number(searchParams.get('page') ?? '1') || 1, 1)
   const [books, setBooks] = useState<BookListItem[]>([])
@@ -40,7 +42,7 @@ export function HomePage() {
       setErrorMessage(null)
 
       try {
-        const result = await getPaginatedBooks(currentPage)
+        const result = await getPaginatedBooks(currentPage, user?.id)
 
         if (!isMounted) {
           return
@@ -72,7 +74,7 @@ export function HomePage() {
     return () => {
       isMounted = false
     }
-  }, [currentPage])
+  }, [currentPage, user?.id])
 
   const categories = useMemo(() => {
     const values = books.map((book) => getBookCategory(book))
@@ -108,9 +110,7 @@ export function HomePage() {
         <div className="mx-auto max-w-7xl px-4 py-3 md:py-4">
           <div className="mb-3 flex items-center justify-between md:mb-4">
             <div className="flex items-center gap-2">
-              <div className="rounded-xl bg-gradient-to-br from-purple-500 to-pink-500 p-2">
-                <BookOpenIcon className="h-5 w-5 text-white md:h-6 md:w-6" />
-              </div>
+              <SiteLogoMark className="h-10 w-10 shrink-0 md:h-11 md:w-11" />
               <div>
                 <h1 className="text-lg font-bold text-gray-900 dark:text-white md:text-xl">
                   阅界
@@ -122,9 +122,19 @@ export function HomePage() {
             </div>
             <div className="flex items-center gap-2">
               <ThemeToggle />
-              <button className="hidden rounded-full p-2 hover:bg-gray-100 dark:hover:bg-gray-800 md:block">
-                <UserIcon className="h-5 w-5 text-gray-700 dark:text-gray-300" />
-              </button>
+              <Link
+                to="/login?redirect=/"
+                className="hidden rounded-full p-2 hover:bg-gray-100 dark:hover:bg-gray-800 md:block"
+                aria-label={user ? '查看账号信息' : '前往登录页'}
+              >
+                {user?.email ? (
+                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-gradient-to-br from-orange-500 to-rose-500 text-[11px] font-semibold text-white">
+                    {user.email[0]?.toUpperCase() ?? 'U'}
+                  </span>
+                ) : (
+                  <UserIcon className="h-5 w-5 text-gray-700 dark:text-gray-300" />
+                )}
+              </Link>
             </div>
           </div>
           <div className="relative">
@@ -196,6 +206,11 @@ export function HomePage() {
                         <StarIcon className="h-3 w-3 fill-yellow-400 text-yellow-400" />
                         <span>{getBookRating(book)}</span>
                       </div>
+                      {book.latestReadChapterUuid ? (
+                        <div className="mt-1 text-[10px] text-white/85">
+                          继续阅读
+                        </div>
+                      ) : null}
                     </div>
                   </div>
                   <h3 className="line-clamp-1 text-xs font-semibold text-gray-900 transition-colors group-hover:text-purple-600 dark:text-white dark:group-hover:text-purple-400 md:text-sm">
@@ -308,6 +323,17 @@ export function HomePage() {
                       <span>·</span>
                       <span>{book.chapterCount}章</span>
                     </div>
+                    {book.latestReadChapterUuid ? (
+                      <div className="mt-3">
+                        <Link
+                          to={`/reader/${book.bookUid}/${book.latestReadChapterUuid}`}
+                          className="inline-flex rounded-full bg-purple-100 px-3 py-1 text-[11px] font-medium text-purple-700 transition-colors hover:bg-purple-200 dark:bg-purple-900/70 dark:text-purple-300 dark:hover:bg-purple-900"
+                          onClick={(event) => event.stopPropagation()}
+                        >
+                          继续阅读
+                        </Link>
+                      </div>
+                    ) : null}
                   </div>
                 </Link>
               ))}

@@ -9,6 +9,7 @@ import {
   StarIcon,
 } from '../shared/icons'
 import { ThemeToggle } from '../shared/theme'
+import { useAuth } from '../shared/auth-context'
 import {
   formatUpdateDate,
   getBookCategory,
@@ -18,6 +19,7 @@ import {
 } from '../shared/book-display'
 
 export function BookDetailPage() {
+  const { user } = useAuth()
   const { bookId } = useParams()
   const [book, setBook] = useState<BookDetail | null>(null)
   const [isLoading, setIsLoading] = useState(true)
@@ -40,7 +42,7 @@ export function BookDetailPage() {
       setErrorMessage(null)
 
       try {
-        const result = await getBookDetail(bookId)
+        const result = await getBookDetail(bookId, user?.id)
 
         if (isMounted) {
           setBook(result)
@@ -64,7 +66,7 @@ export function BookDetailPage() {
     return () => {
       isMounted = false
     }
-  }, [bookId])
+  }, [bookId, user?.id])
 
   if (isLoading) {
     return (
@@ -132,9 +134,6 @@ export function BookDetailPage() {
                   className={`h-36 w-24 rounded-xl bg-gradient-to-br shadow-lg md:h-44 md:w-32 ${book.coverPalette}`}
                 />
               )}
-              <div className="absolute -bottom-2 -right-2 rounded-full bg-purple-600 px-2 py-1 text-xs text-white shadow-lg">
-                {book.chapterCount > 100 ? '连载中' : '稳定更新'}
-              </div>
             </div>
 
             <div className="min-w-0 flex-1">
@@ -173,13 +172,28 @@ export function BookDetailPage() {
                 <span>·</span>
                 <span>{formatUpdateDate(book.updatedAt)} 更新</span>
               </div>
+              {book.latestReadChapterUuid ? (
+                <p className="mb-4 text-xs text-purple-600 dark:text-purple-400 md:text-sm">
+                  已同步阅读进度，可从上次章节继续阅读。
+                </p>
+              ) : user ? (
+                <p className="mb-4 text-xs text-gray-500 dark:text-gray-400 md:text-sm">
+                  开始阅读后会自动记录你的阅读进度。
+                </p>
+              ) : (
+                <p className="mb-4 text-xs text-gray-500 dark:text-gray-400 md:text-sm">
+                  登录后可跨设备同步阅读进度。
+                </p>
+              )}
               <div className="flex gap-2 md:gap-3">
                 {book.chapters[0] ? (
                   <Link
-                    to={`/reader/${book.bookUid}/${book.chapters[0].uuid}`}
-                    className="flex-1 rounded-xl bg-gradient-to-r from-purple-600 to-pink-600 px-4 py-2 text-center text-sm font-medium text-white transition-all hover:shadow-lg md:flex-none md:px-6 md:py-2.5 md:text-base"
+                    to={`/reader/${book.bookUid}/${book.latestReadChapterUuid ?? book.chapters[0].uuid}`}
+                    className="flex-1 rounded-xl bg-gradient-to-r from-purple-600 to-pink-600 px-4 py-2 text-center text-sm font-medium transition-all hover:shadow-lg md:flex-none md:px-6 md:py-2.5 md:text-base"
                   >
-                    开始阅读
+                    <div className="text-white">
+                      {book.latestReadChapterUuid ? '继续阅读' : '开始阅读'}
+                    </div>
                   </Link>
                 ) : null}
                 <button

@@ -82,6 +82,41 @@ export function ChevronRightIcon(props: IconProps) {
   )
 }
 
+export function PlayIcon(props: IconProps) {
+  return (
+    <IconBase {...props}>
+      <path d="M8 6.5v11l9-5.5z" />
+    </IconBase>
+  )
+}
+
+export function PauseIcon(props: IconProps) {
+  return (
+    <IconBase {...props}>
+      <path d="M9 6.5v11" />
+      <path d="M15 6.5v11" />
+    </IconBase>
+  )
+}
+
+export function StopIcon(props: IconProps) {
+  return (
+    <IconBase {...props}>
+      <rect x="7" y="7" width="10" height="10" rx="1.5" />
+    </IconBase>
+  )
+}
+
+export function VolumeIcon(props: IconProps) {
+  return (
+    <IconBase {...props}>
+      <path d="M5 10.5h3l4-3v9l-4-3H5z" />
+      <path d="M16 9a4 4 0 0 1 0 6" />
+      <path d="M18.5 6.5a7.5 7.5 0 0 1 0 11" />
+    </IconBase>
+  )
+}
+
 export function StarIcon(props: IconProps) {
   return (
     <IconBase {...props}>
