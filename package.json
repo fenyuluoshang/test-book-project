@@ -9,7 +9,8 @@
     "lint": "eslint .",
     "format": "prettier . --write",
     "format:check": "prettier . --check",
-    "preview": "vite preview"
+    "preview": "pnpm run build && wrangler dev",
+    "deploy": "pnpm run build && wrangler deploy"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.104.1",
@@ -19,6 +20,7 @@
     "react-use": "^17.6.0"
   },
   "devDependencies": {
+    "@cloudflare/vite-plugin": "^1.33.2",
     "@eslint/js": "^10.0.1",
     "@tailwindcss/vite": "^4.1.14",
     "@types/node": "^24.12.2",
@@ -34,6 +36,7 @@
     "tailwindcss": "^4.1.14",
     "typescript": "~6.0.2",
     "typescript-eslint": "^8.58.2",
-    "vite": "^8.0.10"
+    "vite": "^8.0.10",
+    "wrangler": "^4.85.0"
   }
 }
